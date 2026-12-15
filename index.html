@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MSADent — MSA Faculty of Dentistry Clinic &amp; Visit Tracker</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Fonts: Plus Jakarta Sans + Playfair Display (Mantist editorial pairing) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+                        serif: ['"Playfair Display"', 'Georgia', 'serif']
+                    },
+                    colors: {
+                        ink: '#141923',
+                        slateMuted: '#5C6675',
+                        tealBrand: '#0E7C86',
+                        tealAccent: '#22B8CF',
+                        iceHeroStart: '#F0F9FB',
+                        iceHeroEnd: '#DCEFF4',
+                        hairline: '#E6ECEF'
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+            background-color: #FFFFFF;
+            color: #141923;
+            overflow-x: hidden;
+        }
+        .hero-canvas {
+            background: linear-gradient(120deg, #F3FAFC 0%, #E7F5F8 52%, #D7EEF3 100%);
+        }
+        .glass-badge {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.95);
+            box-shadow: 0 14px 32px -12px rgba(14, 124, 134, 0.16);
+        }
+        .specialty-card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .specialty-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 16px 32px -16px rgba(20, 25, 35, 0.16);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-white text-ink">
+
+    <!-- Top Navigation Bar (Mantist-inspired editorial header) -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-hairline">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+            <!-- Brand -->
+            <a href="#top" class="flex items-center gap-2.5 shrink-0">
+                <div class="w-9 h-9 rounded-xl bg-tealBrand/10 text-tealBrand flex items-center justify-center">
+                    <i class="fa-solid fa-tooth text-lg"></i>
+                </div>
+                <div class="leading-tight">
+                    <span class="font-extrabold text-base tracking-tight text-ink">MSADent</span>
+                    <span class="hidden md:inline-block text-[11px] font-semibold text-slateMuted ml-1.5">MSA Dentistry Clinic</span>
+                </div>
+            </a>
+
+            <!-- Role Switcher -->
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+                <div id="role-switcher-group" class="bg-slate-100/90 p-1 rounded-full border border-hairline flex items-center gap-1" role="tablist" aria-label="System Role Switcher">
+                    <button type="button" onclick="setActiveRole('patient')" id="role-btn-patient" class="role-pill px-3 py-1.5 rounded-full text-xs font-bold transition whitespace-nowrap">
+                        Patient Booking
+                    </button>
+                    <button type="button" onclick="setActiveRole('student')" id="role-btn-student" class="role-pill px-3 py-1.5 rounded-full text-xs font-bold transition whitespace-nowrap">
+                        Student Clinician
+                    </button>
+                    <button type="button" onclick="setActiveRole('supervisor')" id="role-btn-supervisor" class="role-pill px-3 py-1.5 rounded-full text-xs font-bold transition whitespace-nowrap flex items-center gap-1">
+                        <span>TA / Doctor</span>
+                        <span id="nav-approval-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-amber-500 text-white font-extrabold">0</span>
+                    </button>
+                    <button type="button" onclick="setActiveRole('admin')" id="role-btn-admin" class="role-pill px-3 py-1.5 rounded-full text-xs font-bold transition whitespace-nowrap">
+                        Clinic Admin
+                    </button>
+                </div>
+            </div>
+
+            <!-- Auth Controls -->
+            <div class="flex items-center gap-2 shrink-0">
+                <div id="auth-nav-logged-out" class="flex items-center gap-1.5">
+                    <button type="button" onclick="openAuthModal('login')" class="px-3.5 py-2 rounded-full border border-slate-200 text-ink hover:bg-slate-50 text-xs font-bold transition">
+                        Sign In
+                    </button>
+                    <button type="button" onclick="openAuthModal('register')" class="px-4 py-2 rounded-full bg-tealBrand hover:bg-teal-700 text-white text-xs font-bold transition">
+                        Register
+                    </button>
+                </div>
+                <div id="auth-nav-logged-in" class="hidden items-center gap-2">
+                    <span id="active-role-banner" class="hidden lg:inline-flex px-3 py-1.5 rounded-full bg-tealBrand/10 text-tealBrand text-xs font-bold"></span>
+                    <button type="button" onclick="signOutCurrentSession()" class="px-3.5 py-2 rounded-full border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-bold transition">
+                        Sign Out
+                    </button>
+                </div>
+                <button type="button" onclick="openResetModal()" class="w-9 h-9 rounded-full border border-hairline text-slateMuted hover:text-ink hover:bg-slate-50 flex items-center justify-center text-xs transition" title="Reset Local Dataset">
+                    <i class="fa-solid fa-rotate-left"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hero Section (Mantist-inspired) -->
+    <section id="top" class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-6">
+        <div class="hero-canvas rounded-[32px] p-6 sm:p-10 lg:p-12 border border-hairline relative overflow-hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <div class="lg:col-span-7 space-y-5">
+                    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 border border-hairline text-xs font-bold text-tealBrand">
+                        <i class="fa-solid fa-calendar-check"></i>
+                        <span>Practical Clinic Sessions &bull; <span id="hero-today-date"></span></span>
+                    </div>
+                    <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-ink leading-[1.12]">
+                        MSA’s Trusted <span class="font-serif italic font-semibold text-tealBrand">Dental Care</span> &amp; Visit Tracker
+                    </h1>
+                    <p class="text-sm sm:text-base text-slateMuted max-w-2xl leading-relaxed">
+                        Coordinate patient appointments, check-ins, chairside visits, supervisor approvals, and clinical quotas across 7 dental specialties.
+                    </p>
+                    <div class="flex flex-wrap items-center gap-3 pt-1">
+                        <a href="#section-workspace" onclick="setAuthGateMode('register')" class="px-6 py-3 rounded-full bg-ink hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition inline-flex items-center gap-2">
+                            <span>Get Started</span>
+                            <i class="fa-solid fa-arrow-right text-tealAccent"></i>
+                        </a>
+                        <a href="#section-departments" class="px-6 py-3 rounded-full bg-white hover:bg-slate-50 border border-hairline text-ink text-xs sm:text-sm font-bold transition">
+                            Explore Departments
+                        </a>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-5 grid grid-cols-2 gap-3.5">
+                    <div class="glass-badge rounded-2xl p-4">
+                        <div class="text-xs font-bold text-slateMuted">Appointments</div>
+                        <div id="hero-stat-appts" class="text-2xl font-extrabold text-ink mt-1">0</div>
+                        <div class="text-[11px] text-tealBrand font-semibold mt-0.5">Scheduled &amp; Active</div>
+                    </div>
+                    <div class="glass-badge rounded-2xl p-4">
+                        <div class="text-xs font-bold text-slateMuted">Pending Sign-Off</div>
+                        <div id="hero-stat-pending" class="text-2xl font-extrabold text-amber-600 mt-1">0</div>
+                        <div class="text-[11px] text-slateMuted mt-0.5">TA / Doctor Queue</div>
+                    </div>
+                    <div class="glass-badge rounded-2xl p-4">
+                        <div class="text-xs font-bold text-slateMuted">Registered Users</div>
+                        <div id="hero-stat-users" class="text-2xl font-extrabold text-ink mt-1">0</div>
+                        <div class="text-[11px] text-slateMuted mt-0.5">Zero Default Accounts</div>
+                    </div>
+                    <div class="glass-badge rounded-2xl p-4">
+                        <div class="text-xs font-bold text-slateMuted">Specialties</div>
+                        <div class="text-2xl font-extrabold text-tealBrand mt-1">7</div>
+                        <div class="text-[11px] text-slateMuted mt-0.5">Clinical Departments</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Departments Showcase -->
+    <section id="section-departments" class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-10">
+        <div class="flex items-end justify-between gap-4 mb-5">
+            <div>
+                <span class="text-xs font-bold uppercase tracking-widest text-tealBrand">Clinical Specialties</span>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-ink mt-1">
+                    Trusted Dental <span class="font-serif italic text-tealBrand">Departments</span>
+                </h2>
+            </div>
+        </div>
+        <div id="departments-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+    </section>
+
+    <!-- Auth Gate & Workspace -->
+    <section id="section-workspace" class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+        <div id="auth-gate-card" class="bg-white rounded-[28px] p-6 sm:p-10 border border-hairline shadow-[0_18px_45px_-18px_rgba(20,25,35,0.09)] max-w-3xl mx-auto space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-hairline pb-5">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-widest text-tealBrand">Zero Default Accounts &bull; Account Required</span>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-ink mt-1">
+                        Sign In or <span class="font-serif italic text-tealBrand">Register</span> Your Account
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slateMuted mt-1">
+                        Create a new MSA Dentistry account as a Patient, Student Clinician, TA/Doctor Supervisor, or Administrator.
+                    </p>
+                </div>
+                <div class="bg-slate-100 p-1 rounded-full border border-hairline flex items-center gap-1 shrink-0">
+                    <button type="button" id="gate-tab-register" onclick="setAuthGateMode('register')" class="px-4 py-1.5 rounded-full text-xs font-bold bg-ink text-white transition">Register</button>
+                    <button type="button" id="gate-tab-login" onclick="setAuthGateMode('login')" class="px-4 py-1.5 rounded-full text-xs font-bold text-slateMuted hover:text-ink transition">Sign In</button>
+                </div>
+            </div>
+
+            <!-- Register Form -->
+            <form id="auth-register-form" onsubmit="handleRegisterAccount(event)" class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-ink mb-1">Account Role *</label>
+                        <select id="reg-role" onchange="toggleRegisterRoleFields()" required class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-tealBrand">
+                            <option value="Patient">Patient (Self-Booking &amp; Medical File)</option>
+                            <option value="Student">Student Clinician (4th/5th Year)</option>
+                            <option value="TA">TA (Teaching Assistant Supervisor)</option>
+                            <option value="Doctor">Doctor (Faculty Supervisor)</option>
+                            <option value="Administrator">Administrator (Clinic Operations)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-ink mb-1">Full Name *</label>
+                        <input type="text" id="reg-name" required placeholder="e.g., Dr. Mona Hassan or Sara Adel" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-tealBrand">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-ink mb-1">Email Address *</label>
+                        <input type="email" id="reg-email" required placeholder="name@msa.edu.eg" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-tealBrand">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-ink mb-1">Password *</label>
+                        <input type="password" id="reg-password" required minlength="6" placeholder="Min 6 characters" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-tealBrand">
+                    </div>
+                    <div>
+                        <label id="reg-id-label" class="block text-xs font-bold text-ink mb-1">Patient File / National ID *</label>
+                        <input type="text" id="reg-code" required placeholder="e.g., PT-901 or 223104" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-tealBrand">
+                    </div>
+                </div>
+
+                <div id="reg-staff-fields" class="hidden grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-ink mb-1">Specialty / Department</label>
+                        <select id="reg-dept" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm bg-white"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-ink mb-1">Academic Title / Year</label>
+                        <input type="text" id="reg-level" placeholder="e.g., Year 5 Intern / Lecturer" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+                    </div>
+                </div>
+
+                <div id="reg-patient-fields" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-ink mb-1">Mobile Phone</label>
+                        <input type="tel" id="reg-phone" placeholder="010-XXXX-XXXX" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-ink mb-1">Blood Type</label>
+                        <select id="reg-blood" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm bg-white">
+                            <option value="O+">O+</option><option value="O-">O-</option>
+                            <option value="A+">A+</option><option value="A-">A-</option>
+                            <option value="B+">B+</option><option value="B-">B-</option>
+                            <option value="AB+">AB+</option><option value="AB-">AB-</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-ink mb-1">Medical Alerts / Allergies</label>
+                        <input type="text" id="reg-allergies" placeholder="e.g., None, Penicillin Allergy" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+                    </div>
+                </div>
+
+                <div class="pt-2 flex flex-wrap items-center justify-between gap-3">
+                    <span class="text-xs text-slateMuted">Saved locally in your browser (<code class="font-mono">localStorage</code>).</span>
+                    <button type="submit" class="px-7 py-3 rounded-full bg-ink hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition flex items-center gap-2">
+                        <span>Create Account &amp; Enter Clinic</span>
+                        <i class="fa-solid fa-user-plus text-tealAccent"></i>
+                    </button>
+                </div>
+            </form>
+
+            <!-- Sign In Form -->
+            <form id="auth-login-form" onsubmit="handleSignInAccount(event)" class="hidden space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-ink mb-1">Registered Email *</label>
+                        <input type="email" id="login-email" required placeholder="name@msa.edu.eg" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-tealBrand">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-ink mb-1">Password *</label>
+                        <input type="password" id="login-password" required placeholder="Your password" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-tealBrand">
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+                    <span id="registered-accounts-hint" class="text-xs text-slateMuted">0 accounts registered yet.</span>
+                    <button type="submit" class="px-7 py-3 rounded-full bg-tealBrand hover:bg-teal-700 text-white text-xs sm:text-sm font-bold transition flex items-center gap-2">
+                        <span>Sign In</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Authenticated Workspace -->
+        <div id="authenticated-workspace" class="hidden bg-white rounded-[28px] p-6 sm:p-8 border border-hairline space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-4">
+                <div>
+                    <div id="workspace-user-title" class="text-xl font-extrabold text-ink"></div>
+                    <div id="workspace-user-meta" class="text-xs text-slateMuted mt-0.5"></div>
+                </div>
+                <button type="button" onclick="openNewAppointmentModal()" class="px-5 py-2.5 rounded-full bg-tealBrand hover:bg-teal-700 text-white text-xs font-bold transition">
+                    + New Appointment
+                </button>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="setActiveTab('appointments')" id="tab-appointments" class="px-4 py-2 rounded-full text-xs font-bold bg-ink text-white">Appointments</button>
+                <button type="button" onclick="setActiveTab('visits')" id="tab-visits" class="px-4 py-2 rounded-full text-xs font-bold bg-slate-100 text-slateMuted">Visits</button>
+                <button type="button" onclick="setActiveTab('procedures')" id="tab-procedures" class="px-4 py-2 rounded-full text-xs font-bold bg-slate-100 text-slateMuted">Procedures &amp; Approvals</button>
+                <button type="button" onclick="setActiveTab('patients')" id="tab-patients" class="px-4 py-2 rounded-full text-xs font-bold bg-slate-100 text-slateMuted">Patients</button>
+                <button type="button" onclick="setActiveTab('users')" id="tab-users" class="px-4 py-2 rounded-full text-xs font-bold bg-slate-100 text-slateMuted">Users &amp; Quotas</button>
+            </div>
+
+            <div id="workspace-content" class="space-y-4"></div>
+        </div>
+    </section>
+
+    <!-- Required Footer -->
+    <footer class="mt-auto bg-white border-t border-hairline py-6">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slateMuted">
+            <div class="flex flex-col sm:flex-row items-center gap-2 text-center sm:text-left">
+                <span class="font-extrabold text-ink">MSADent</span>
+                <span>&bull; October University for Modern Sciences and Arts (MSA) — Faculty of Dentistry</span>
+            </div>
+            <div class="font-bold text-ink">Made By Computer science Student Youssef Ahmed, Youssef Mohamed, Omar fathi</div>
+        </div>
+    </footer>
+
+    <!-- New Appointment Modal -->
+    <div id="modal-appointment" class="fixed inset-0 z-50 hidden bg-slate-900/50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-[24px] max-w-md w-full p-6 border border-hairline space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-base text-ink">Book Clinic Appointment</h3>
+                <button type="button" onclick="closeModal('modal-appointment')" class="text-slateMuted hover:text-ink"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="handleCreateAppointment(event)" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-ink mb-1">Department</label>
+                    <select id="appt-dept" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white"></select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-ink mb-1">Procedure / Reason</label>
+                    <input type="text" id="appt-proc" required placeholder="e.g., Composite Restoration" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-ink mb-1">Date</label>
+                        <input type="date" id="appt-date" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-ink mb-1">Time Slot</label>
+                        <select id="appt-time" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white">
+                            <option value="09:00 AM">09:00 AM</option>
+                            <option value="10:30 AM">10:30 AM</option>
+                            <option value="12:30 PM">12:30 PM</option>
+                            <option value="02:00 PM">02:00 PM</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-appointment')" class="px-4 py-2 rounded-full border border-slate-200 text-xs font-bold text-slateMuted">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-full bg-tealBrand text-white text-xs font-bold">Save Booking</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Reset Modal -->
+    <div id="modal-reset" class="fixed inset-0 z-50 hidden bg-slate-900/50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-[24px] max-w-md w-full p-6 border border-hairline space-y-4">
+            <h3 class="font-bold text-base text-ink">Reset Local Dataset?</h3>
+            <p class="text-xs text-slateMuted">This clears all registered accounts and clinic records in this browser (zero default accounts).</p>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeModal('modal-reset')" class="px-4 py-2 rounded-full border border-slate-200 text-xs font-bold text-slateMuted">Cancel</button>
+                <button type="button" onclick="confirmResetAll()" class="px-5 py-2 rounded-full bg-rose-600 text-white text-xs font-bold">Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-ink text-white text-xs font-bold px-4 py-3 rounded-full shadow-lg"></div>
+
+    <script>
+        const DB_KEY = 'msa_dentistry_mantist_db_v2_auth';
+        const SESSION_KEY = 'msa_dentistry_session_v1';
+
+        const DEPARTMENTS = [
+            { name: 'Conservative & Operative', bg: 'bg-sky-50', iconBg: 'bg-sky-100 text-sky-700', quota: 8, desc: 'Direct restorations, cavities, and aesthetic bonding.' },
+            { name: 'Endodontics', bg: 'bg-rose-50', iconBg: 'bg-rose-100 text-rose-700', quota: 5, desc: 'Root canal therapy and pulp diagnostics.' },
+            { name: 'Prosthodontics', bg: 'bg-amber-50', iconBg: 'bg-amber-100 text-amber-700', quota: 4, desc: 'Crowns, bridges, and removable dentures.' },
+            { name: 'Periodontology', bg: 'bg-emerald-50', iconBg: 'bg-emerald-100 text-emerald-700', quota: 6, desc: 'Scaling, root planing, and gum care.' },
+            { name: 'Oral Surgery', bg: 'bg-purple-50', iconBg: 'bg-purple-100 text-purple-700', quota: 6, desc: 'Extractions and minor oral surgical cases.' },
+            { name: 'Pediatric Dentistry', bg: 'bg-cyan-50', iconBg: 'bg-cyan-100 text-cyan-700', quota: 5, desc: 'Preventive and restorative care for children.' },
+            { name: 'Orthodontics & Preventive', bg: 'bg-indigo-50', iconBg: 'bg-indigo-100 text-indigo-700', quota: 4, desc: 'Alignment screening, sealants, and fluoride.' }
+        ];
+
+        function todayISO(offsetDays = 0) {
+            const d = new Date();
+            d.setDate(d.getDate() + Number(offsetDays || 0));
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function buildDefaultDatabase() {
+            const today = todayISO(0);
+            return {
+                users: [],
+                patients: [],
+                appointments: [
+                    { id: 'APT-101', studentId: '', patientId: '', department: 'Conservative & Operative', procedure: 'Class II Composite Restoration', date: today, time: '09:00 AM', chair: 'Unit 04', status: 'Scheduled' },
+                    { id: 'APT-102', studentId: '', patientId: '', department: 'Endodontics', procedure: 'Premolar Two-Canal RCT', date: today, time: '10:30 AM', chair: 'Unit 12', status: 'Scheduled' }
+                ],
+                visits: [],
+                procedures: []
+            };
+        }
+
+        let db = null;
+        let currentSession = null;
+        let activeRole = 'patient';
+        let activeTab = 'appointments';
+
+        window.onload = function () {
+            loadDatabase();
+            try {
+                const savedSession = sessionStorage.getItem(SESSION_KEY);
+                if (savedSession) currentSession = JSON.parse(savedSession);
+            } catch (e) {
+                currentSession = null;
+            }
+            document.getElementById('hero-today-date').textContent = new Date().toLocaleDateString('en-US', {
+                weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'
+            });
+            populateDepartments();
+            toggleRegisterRoleFields();
+            renderDepartmentsGrid();
+            setActiveRole(activeRole);
+            syncAuthUI();
+            renderStats();
+            renderWorkspace();
+        };
+
+        function loadDatabase() {
+            try {
+                const raw = localStorage.getItem(DB_KEY);
+                db = raw ? JSON.parse(raw) : buildDefaultDatabase();
+                if (!raw) saveDatabase();
+            } catch (e) {
+                db = buildDefaultDatabase();
+            }
+        }
+
+        function saveDatabase() {
+            localStorage.setItem(DB_KEY, JSON.stringify(db));
+        }
+
+        function populateDepartments() {
+            const regDept = document.getElementById('reg-dept');
+            const apptDept = document.getElementById('appt-dept');
+            const opts = DEPARTMENTS.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
+            if (regDept) regDept.innerHTML = opts;
+            if (apptDept) apptDept.innerHTML = opts;
+        }
+
+        function renderDepartmentsGrid() {
+            const grid = document.getElementById('departments-grid');
+            grid.innerHTML = DEPARTMENTS.map(d => `
+                <div class="specialty-card ${d.bg} rounded-[24px] p-5 border border-hairline flex flex-col justify-between gap-3">
+                    <div class="flex items-center justify-between">
+                        <span class="w-10 h-10 rounded-xl ${d.iconBg} flex items-center justify-center">
+                            <i class="fa-solid fa-tooth"></i>
+                        </span>
+                        <span class="text-[11px] font-bold text-slateMuted">Quota: ${d.quota}</span>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-sm text-ink">${d.name}</h3>
+                        <p class="text-xs text-slateMuted mt-1">${d.desc}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function setActiveRole(role) {
+            activeRole = role;
+            document.querySelectorAll('.role-pill').forEach(btn => {
+                btn.classList.remove('bg-ink', 'text-white');
+                btn.classList.add('text-slateMuted');
+            });
+            const activeBtn = document.getElementById('role-btn-' + role);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-slateMuted');
+                activeBtn.classList.add('bg-ink', 'text-white');
+            }
+            renderWorkspace();
+        }
+
+        function setAuthGateMode(mode) {
+            const regForm = document.getElementById('auth-register-form');
+            const loginForm = document.getElementById('auth-login-form');
+            const regTab = document.getElementById('gate-tab-register');
+            const loginTab = document.getElementById('gate-tab-login');
+            if (mode === 'login') {
+                regForm.classList.add('hidden');
+                loginForm.classList.remove('hidden');
+                loginTab.className = 'px-4 py-1.5 rounded-full text-xs font-bold bg-ink text-white transition';
+                regTab.className = 'px-4 py-1.5 rounded-full text-xs font-bold text-slateMuted hover:text-ink transition';
+            } else {
+                loginForm.classList.add('hidden');
+                regForm.classList.remove('hidden');
+                regTab.className = 'px-4 py-1.5 rounded-full text-xs font-bold bg-ink text-white transition';
+                loginTab.className = 'px-4 py-1.5 rounded-full text-xs font-bold text-slateMuted hover:text-ink transition';
+            }
+        }
+
+        function toggleRegisterRoleFields() {
+            const role = document.getElementById('reg-role').value;
+            const staff = document.getElementById('reg-staff-fields');
+            const patient = document.getElementById('reg-patient-fields');
+            const idLabel = document.getElementById('reg-id-label');
+            if (role === 'Patient') {
+                staff.classList.add('hidden'); staff.classList.remove('grid');
+                patient.classList.remove('hidden'); patient.classList.add('grid');
+                idLabel.textContent = 'Patient File / National ID *';
+            } else {
+                patient.classList.add('hidden'); patient.classList.remove('grid');
+                staff.classList.remove('hidden'); staff.classList.add('grid');
+                idLabel.textContent = 'MSA Academic / Staff ID *';
+            }
+        }
+
+        function handleRegisterAccount(e) {
+            e.preventDefault();
+            const role = document.getElementById('reg-role').value;
+            const name = document.getElementById('reg-name').value.trim();
+            const email = document.getElementById('reg-email').value.trim().toLowerCase();
+            const password = document.getElementById('reg-password').value;
+            const code = document.getElementById('reg-code').value.trim();
+
+            if (db.users.some(u => u.email === email) || db.patients.some(p => p.email === email)) {
+                showToast('Email already registered. Please sign in.');
+                return;
+            }
+
+            if (role === 'Patient') {
+                const id = code || ('PT-' + Math.floor(400 + Math.random() * 500));
+                db.patients.unshift({
+                    id, name, email, password,
+                    phone: document.getElementById('reg-phone').value.trim() || 'N/A',
+                    bloodType: document.getElementById('reg-blood').value,
+                    allergies: document.getElementById('reg-allergies').value.trim() || 'None'
+                });
+                currentSession = { userId: id, role, email, name };
+                setActiveRole('patient');
+            } else {
+                const id = 'USR-' + Math.floor(400 + Math.random() * 500);
+                db.users.unshift({
+                    id, code, name, email, password, role,
+                    department: document.getElementById('reg-dept').value,
+                    level: document.getElementById('reg-level').value.trim() || role
+                });
+                currentSession = { userId: id, role, email, name };
+                if (role === 'TA' || role === 'Doctor') setActiveRole('supervisor');
+                else if (role === 'Administrator') setActiveRole('admin');
+                else setActiveRole('student');
+            }
+
+            saveDatabase();
+            sessionStorage.setItem(SESSION_KEY, JSON.stringify(currentSession));
+            e.target.reset();
+            toggleRegisterRoleFields();
+            syncAuthUI();
+            renderStats();
+            renderWorkspace();
+            showToast(`Registered & signed in as ${name}`);
+        }
+
+        function handleSignInAccount(e) {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value.trim().toLowerCase();
+            const password = document.getElementById('login-password').value;
+
+            const user = db.users.find(u => u.email === email && u.password === password);
+            if (user) {
+                currentSession = { userId: user.id, role: user.role, email: user.email, name: user.name };
+                sessionStorage.setItem(SESSION_KEY, JSON.stringify(currentSession));
+                syncAuthUI();
+                renderWorkspace();
+                showToast(`Welcome back, ${user.name}`);
+                return;
+            }
+            const pt = db.patients.find(p => p.email === email && p.password === password);
+            if (pt) {
+                currentSession = { userId: pt.id, role: 'Patient', email: pt.email, name: pt.name };
+                sessionStorage.setItem(SESSION_KEY, JSON.stringify(currentSession));
+                syncAuthUI();
+                renderWorkspace();
+                showToast(`Welcome back, ${pt.name}`);
+                return;
+            }
+            showToast('Invalid credentials. Please register first.');
+        }
+
+        function signOutCurrentSession() {
+            currentSession = null;
+            sessionStorage.removeItem(SESSION_KEY);
+            syncAuthUI();
+            showToast('Signed out.');
+        }
+
+        function syncAuthUI() {
+            const total = db.users.length + db.patients.length;
+            const hint = document.getElementById('registered-accounts-hint');
+            if (hint) hint.textContent = `${total} account(s) registered in this browser.`;
+
+            const outNav = document.getElementById('auth-nav-logged-out');
+            const inNav = document.getElementById('auth-nav-logged-in');
+            const gate = document.getElementById('auth-gate-card');
+            const ws = document.getElementById('authenticated-workspace');
+
+            if (!currentSession) {
+                outNav.classList.remove('hidden');
+                inNav.classList.add('hidden'); inNav.classList.remove('flex');
+                gate.classList.remove('hidden');
+                ws.classList.add('hidden');
+            } else {
+                outNav.classList.add('hidden');
+                inNav.classList.remove('hidden'); inNav.classList.add('flex');
+                document.getElementById('active-role-banner').textContent = `${currentSession.name} (${currentSession.role})`;
+                gate.classList.add('hidden');
+                ws.classList.remove('hidden');
+                document.getElementById('workspace-user-title').textContent = currentSession.name;
+                document.getElementById('workspace-user-meta').textContent = `${currentSession.role} • ${currentSession.email}`;
+            }
+        }
+
+        function setActiveTab(tab) {
+            activeTab = tab;
+            ['appointments', 'visits', 'procedures', 'patients', 'users'].forEach(t => {
+                const el = document.getElementById('tab-' + t);
+                if (!el) return;
+                el.className = (t === tab)
+                    ? 'px-4 py-2 rounded-full text-xs font-bold bg-ink text-white'
+                    : 'px-4 py-2 rounded-full text-xs font-bold bg-slate-100 text-slateMuted';
+            });
+            renderWorkspace();
+        }
+
+        function openNewAppointmentModal() {
+            if (!currentSession) {
+                showToast('Please register or sign in first.');
+                return;
+            }
+            document.getElementById('appt-date').value = todayISO(0);
+            document.getElementById('modal-appointment').classList.remove('hidden');
+        }
+
+        function handleCreateAppointment(e) {
+            e.preventDefault();
+            const dept = document.getElementById('appt-dept').value;
+            const proc = document.getElementById('appt-proc').value.trim();
+            const date = document.getElementById('appt-date').value;
+            const time = document.getElementById('appt-time').value;
+            const apt = {
+                id: 'APT-' + Math.floor(200 + Math.random() * 700),
+                studentId: currentSession.role === 'Student' ? currentSession.userId : '',
+                patientId: currentSession.role === 'Patient' ? currentSession.userId : '',
+                department: dept,
+                procedure: proc,
+                date,
+                time,
+                chair: 'Unit ' + Math.floor(1 + Math.random() * 20),
+                status: 'Scheduled'
+            };
+            db.appointments.unshift(apt);
+            saveDatabase();
+            closeModal('modal-appointment');
+            renderStats();
+            renderWorkspace();
+            showToast('Appointment booked.');
+        }
+
+        function renderStats() {
+            document.getElementById('hero-stat-appts').textContent = db.appointments.length;
+            const pending = db.procedures.filter(p => p.status !== 'Approved').length;
+            document.getElementById('hero-stat-pending').textContent = pending;
+            document.getElementById('nav-approval-count').textContent = pending;
+            document.getElementById('hero-stat-users').textContent = db.users.length + db.patients.length;
+        }
+
+        function renderWorkspace() {
+            const container = document.getElementById('workspace-content');
+            if (!container || !currentSession) return;
+
+            if (activeTab === 'appointments') {
+                container.innerHTML = db.appointments.map(a => `
+                    <div class="p-4 rounded-2xl border border-hairline flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <div class="font-bold text-sm text-ink">${a.procedure} <span class="text-xs text-tealBrand">(${a.department})</span></div>
+                            <div class="text-xs text-slateMuted">${a.date} • ${a.time} • ${a.chair}</div>
+                        </div>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-ink">${a.status}</span>
+                    </div>
+                `).join('') || '<p class="text-xs text-slateMuted">No appointments yet.</p>';
+            } else if (activeTab === 'patients') {
+                container.innerHTML = db.patients.map(p => `
+                    <div class="p-4 rounded-2xl border border-hairline flex items-center justify-between">
+                        <div>
+                            <div class="font-bold text-sm text-ink">${p.name} <span class="text-xs text-slateMuted">(${p.id})</span></div>
+                            <div class="text-xs text-slateMuted">Blood: ${p.bloodType} • Allergies: ${p.allergies}</div>
+                        </div>
+                    </div>
+                `).join('') || '<p class="text-xs text-slateMuted">No registered patients yet.</p>';
+            } else if (activeTab === 'users') {
+                container.innerHTML = db.users.map(u => `
+                    <div class="p-4 rounded-2xl border border-hairline flex items-center justify-between">
+                        <div>
+                            <div class="font-bold text-sm text-ink">${u.name} <span class="text-xs text-tealBrand">(${u.role})</span></div>
+                            <div class="text-xs text-slateMuted">${u.department} • ${u.email}</div>
+                        </div>
+                    </div>
+                `).join('') || '<p class="text-xs text-slateMuted">No staff/student accounts registered yet.</p>';
+            } else {
+                container.innerHTML = '<p class="text-xs text-slateMuted">No visit or procedure records logged yet. Book an appointment to start.</p>';
+            }
+        }
+
+        function openAuthModal(mode) {
+            setAuthGateMode(mode);
+            document.getElementById('section-workspace').scrollIntoView({ behavior: 'smooth' });
+        }
+        function openResetModal() { document.getElementById('modal-reset').classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+        function confirmResetAll() {
+            db = buildDefaultDatabase();
+            currentSession = null;
+            sessionStorage.removeItem(SESSION_KEY);
+            saveDatabase();
+            closeModal('modal-reset');
+            syncAuthUI();
+            renderStats();
+            renderWorkspace();
+            showToast('Cleared to zero default accounts.');
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.remove('hidden');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => t.classList.add('hidden'), 2800);
+        }
+    </script>
+</body>
+</html>
